@@ -8,6 +8,7 @@ Open-Meteo stamps precipitation at the END of the hour it fell in. Everything
 returned here is re-stamped to the START of the hour, matching Google's
 forecastHours, so `time` always means "the hour starting at".
 """
+import time
 from datetime import date, datetime, timedelta
 
 import requests
@@ -18,10 +19,23 @@ MARINE = "https://marine-api.open-meteo.com/v1/marine"
 FORECAST_PAST_LIMIT_DAYS = 80  # older dates come from the archive (ERA5 reanalysis)
 
 
+RETRIES = 3          # Open-Meteo sometimes stalls; a second try usually answers at once
+RETRY_WAIT_S = 3
+
+
 def _get(url, **params):
-    resp = requests.get(url, params=params, timeout=20)
-    resp.raise_for_status()
-    return resp.json()
+    for attempt in range(1, RETRIES + 1):
+        try:
+            resp = requests.get(url, params=params, timeout=(10, 30))
+            if resp.status_code not in (429, 500, 502, 503, 504):
+                resp.raise_for_status()
+                return resp.json()
+            error = requests.HTTPError(f"HTTP {resp.status_code} from {url}")
+        except (requests.Timeout, requests.ConnectionError) as e:
+            error = e
+        if attempt < RETRIES:
+            time.sleep(RETRY_WAIT_S * attempt)
+    raise error
 
 
 def _with_offset(times, offset_s):

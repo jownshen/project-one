@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     env:
       DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
     steps:
@@ -65,5 +65,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+      # The artifact is sometimes not listed yet right after upload, which fails
+      # the deploy and loses this run's result. Wait, and try once more if needed.
+      - run: sleep 10
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

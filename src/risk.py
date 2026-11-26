@@ -95,8 +95,22 @@ def evaluate(inputs, th):
     add(_highest(current_mm, th["current_rain_mm"]),
         f"{current_mm} mm of rain right now (current conditions)", "rain")
 
+    # A thunderstorm chance alone is an everyday forecast here, so it only raises
+    # the level when real rain is forecast in the 3 hours around that hour.
     thunder = max((h.get("thunder_prob") or 0 for h in hours), default=0)
-    add(_highest(thunder, th["thunder_prob_pct"]), f"{thunder}% chance of thunderstorms")
+    min_rain = th.get("thunder_min_rain_3h_mm", 0)
+    wet_thunder, wet_thunder_mm = 0, 0.0
+    for i, h in enumerate(hours):
+        around = sum(x.get("precip_mm") or 0 for x in hours[max(i - 1, 0):i + 2])
+        prob = h.get("thunder_prob") or 0
+        if around >= min_rain and prob > wet_thunder:
+            wet_thunder, wet_thunder_mm = prob, around
+    thunder_level = _highest(wet_thunder, th["thunder_prob_pct"])
+    if thunder_level:
+        add(thunder_level, f"{wet_thunder}% chance of thunderstorms with "
+            f"{wet_thunder_mm:.1f} mm of rain in 3 hours")
+    elif _highest(thunder, th["thunder_prob_pct"]):
+        add("NORMAL", f"{thunder}% chance of thunderstorms, but little rain forecast with them")
 
     gust = max((h.get("gust_kmh") or 0 for h in hours), default=0)
     add(_highest(gust, th["gust_kmh"]), f"Wind gusts up to {gust:.0f} km/h")

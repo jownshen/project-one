@@ -49,6 +49,23 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 
+PAST72_MAX_AGE_H = 24  # how old a remembered past-72 h total may be and still be used
+
+
+def reuse_past72(inputs, sources, state, now):
+    """If the past-rain source is down, fall back to the last total we saw."""
+    saved = state.get("past72") or {}
+    if inputs["past72_mm"] is not None:
+        state["past72"] = {"mm": inputs["past72_mm"], "time": now.isoformat()}
+    elif saved.get("mm") is not None:
+        seen = datetime.fromisoformat(saved["time"])
+        if now - seen <= timedelta(hours=PAST72_MAX_AGE_H):
+            inputs["past72_mm"] = saved["mm"]
+            sources["past_rain"]["error"] = (
+                f"{sources['past_rain'].get('error', 'failed')} - using the "
+                f"{saved['mm']} mm seen at {seen:%a %-I:%M %p}")[:400]
+
+
 def gather(cfg, now):
     loc, tz = cfg["location"], cfg["timezone"]
     now_iso = now.isoformat()
@@ -149,6 +166,8 @@ def main():
 
     now = datetime.now(tz).replace(microsecond=0)
     inputs, sources, extra = gather(cfg, now)
+    state = load_json(STATE, {})
+    reuse_past72(inputs, sources, state, now)
     result = evaluate(inputs, th)
     # A forced test changes only what the alert says; the dashboard keeps the real level.
     alert_result = result
@@ -157,7 +176,6 @@ def main():
             {"level": args.force_level, "kind": "test",
              "text": "TEST ALERT from the setup check - no real risk"}]}
 
-    state = load_json(STATE, {})
     location = cfg["location"]["name"]
     dashboard_url = os.environ.get("DASHBOARD_URL", "")
 

@@ -25,6 +25,7 @@ thresholds:
   high_tide_window_h: 2         # rain this close to a high tide counts as "at high tide"
   high_tide_min_m: 0.8          # ignore weak high tides below this height (m above mean sea level)
   thunder_prob_pct: {WATCH: 60}
+  thunder_min_rain_3h_mm: 2.5   # ...and only when at least this much rain is forecast around that hour
   gust_kmh:       {WARNING: 60}
   heat_index_c:   {WATCH: 39, WARNING: 42}
   current_rain_mm: {EMERGENCY: 20}

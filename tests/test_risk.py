@@ -195,3 +195,51 @@ def test_sms_error_redacts_phone_numbers():
     body = '{"number": ["09171234567 is invalid", "+639181234567"]}'
     out = notify._redact(body)
     assert "9171234567" not in out and "9181234567" not in out
+
+
+def test_thunder_alone_is_not_a_watch():
+    result = evaluate(scenario(hours(thunder=60)), TH)
+    assert result["level"] == "NORMAL"
+    assert result["metrics"]["max_thunder_prob"] == 60
+
+
+def test_thunder_with_rain_is_a_watch():
+    inputs = {"now": NOW.isoformat(), "hourly": hours(rain={3: 2.0, 4: 1.5}, thunder=60)}
+    assert evaluate(inputs, TH)["level"] == "WATCH"
+
+
+def test_past72_remembered_and_reused():
+    now = datetime(2026, 11, 26, 8, 0, tzinfo=PHT)
+    state, src = {}, {"past_rain": {"ok": True}}
+    run.reuse_past72({"past72_mm": 14.0}, src, state, now)
+    assert state["past72"]["mm"] == 14.0
+
+    inputs, src = {"past72_mm": None}, {"past_rain": {"ok": False, "error": "timed out"}}
+    run.reuse_past72(inputs, src, state, now + timedelta(hours=8))
+    assert inputs["past72_mm"] == 14.0 and "using the 14.0 mm" in src["past_rain"]["error"]
+
+    inputs = {"past72_mm": None}
+    run.reuse_past72(inputs, {"past_rain": {"ok": False}}, state, now + timedelta(hours=30))
+    assert inputs["past72_mm"] is None
+
+
+def test_open_meteo_retries_a_timeout(monkeypatch):
+    import requests
+    from sources import open_meteo
+    calls = []
+
+    class Resp:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self): return {"ok": True}
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append(url)
+        if len(calls) == 1:
+            raise requests.ReadTimeout("slow")
+        return Resp()
+
+    monkeypatch.setattr(open_meteo.requests, "get", fake_get)
+    monkeypatch.setattr(open_meteo.time, "sleep", lambda s: None)
+    assert open_meteo._get("https://x") == {"ok": True}
+    assert len(calls) == 2

@@ -21,7 +21,7 @@ Thresholds live in `config.yaml` and follow PAGASA's rainfall warning system
 
 | Level | Any one of |
 |---|---|
-| WATCH | ≥7.5 mm in 3 h · ≥50 mm in 24 h · ≥60% thunderstorm chance · PAGASA yellow or thunderstorm advisory · heat index ≥39 °C · wind signal elsewhere in Cebu |
+| WATCH | ≥7.5 mm in 3 h · ≥50 mm in 24 h · ≥60% thunderstorm chance with ≥2.5 mm of rain around it · PAGASA yellow or thunderstorm advisory · heat index ≥39 °C · wind signal elsewhere in Cebu |
 | WARNING | ≥15 mm in 3 h · ≥100 mm in 24 h · ≥7.5 mm in 3 h within 2 h of high tide · PAGASA orange · Signal No. 1 · gusts ≥60 km/h · heat index ≥42 °C |
 | EMERGENCY | ≥30 mm in 3 h · ≥150 mm in 24 h · ≥15 mm in 3 h at high tide · PAGASA red · Signal No. 2+ · ≥20 mm of rain right now |
 
